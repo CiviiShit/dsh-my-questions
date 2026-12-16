@@ -1,0 +1,67 @@
+{
+  "name": "dsh-my-questions",
+  "version": "0.1.0",
+  "description": "A DeepSeek Harness sidebar tab that lists every question you asked in the current conversation, with click-to-jump, reading-position highlight, compact quote/file badges, and a jump-to-bottom button.",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "icon": "./icon.svg",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "sidebar",
+    "questions",
+    "outline",
+    "navigation"
+  ],
+  "author": "wanhu",
+  "homepage": "https://github.com/CiviiShit/dsh-my-questions#readme",
+  "bugs": {
+    "url": "https://github.com/CiviiShit/dsh-my-questions/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CiviiShit/dsh-my-questions.git"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  }
+}

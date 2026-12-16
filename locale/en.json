@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "My questions",
+    "description": "Adds a right-sidebar tab that lists every question you asked in the current conversation, in chronological order. New questions appear automatically, and selecting one jumps to that message in the Chat view. The preview hides @file references and quoted passages while small badges show how many of each the question contains. The list highlights the question at your current reading position and offers a jump-to-bottom button at the end. The list is read from the current session's records and creates no separate copy."
+  }
+}
