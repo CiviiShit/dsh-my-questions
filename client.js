@@ -818,7 +818,7 @@ window.__ModuleLoader__.load({
           if (!stillCurrent()) return;
           const node = await waitForQuestionNode(question.nodeKey, sessionId, stillCurrent);
           if (node === null || !stillCurrent()) return;
-          node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+          node.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
           jumpLockUntilRef.current = Date.now() + JUMP_ACTIVE_LOCK_MS;
           setActiveSeq(question.seq);
         })();

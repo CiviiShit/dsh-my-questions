@@ -11,7 +11,7 @@
 - **只列出人工提问**：读取当前会话的 `user/message` 记录，只保留 `source.kind === "user"` 的消息；注入的上下文、重试和工具结果不会混入。
 - **实时更新**：发送新问题后列表自动追加，不需要刷新页面。
 - **自动加载全部历史**：当前会话还有更早的历史页时，插件会调用会话的 `loadThrough(0)`，确保列表包含整个会话的提问。
-- **点击跳转**：点击任意一条提问，会按需补齐历史并滚动到对话中对应的消息。
+- **点击跳转**：点击任意一条提问，会按需补齐历史，并把该消息滚动到聊天区域的顶部。
 - **阅读位置高亮**：列表会跟随聊天区滚动，高亮你当前正在阅读的那条提问；高亮项滚出列表时，列表会自动把它带回可见范围。
 - **简洁预览**：
   - 隐藏 `@文件路径` 引用和 Markdown 引文（`>` 行），只显示你自己写的提问文字；
@@ -129,4 +129,4 @@ Use `--profile web` instead of `--profile desktop` for the CLI Web profile. Rest
 
 - The plugin reads the current session's durable `user/message` records and creates no separate copy of the questions.
 - To cover the whole conversation, it asks the session to load older history pages; the chat's own "load earlier" button may disappear as a result.
-- Jumping to a question requires the Chat view. The list preview is clamped to three lines; hover a row for the full original text.
+- Jumping to a question requires the Chat view. Selecting a question scrolls that message to the top of the chat. The list preview is clamped to three lines; hover a row for the full original text.
