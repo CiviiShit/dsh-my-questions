@@ -10,7 +10,7 @@
 
 - **只列出人工提问**：读取当前会话的 `user/message` 记录，只保留 `source.kind === "user"` 的消息；注入的上下文、重试和工具结果不会混入。
 - **实时更新**：发送新问题后列表自动追加，不需要刷新页面。
-- **自动加载全部历史**：当前会话还有更早的历史页时，插件会调用会话的 `loadThrough(0)`，确保列表包含整个会话的提问。
+- **完整列出全部历史**：通过本机的会话只读历史接口分页读取整个会话，列表包含全部提问，同时不会把旧历史加载进聊天窗口，也不会打断你切换会话前停留的阅读位置。
 - **点击跳转**：点击任意一条提问，会按需补齐历史，并把该消息滚动到聊天区域的顶部。
 - **阅读位置高亮**：列表会跟随聊天区滚动，高亮你当前正在阅读的那条提问；高亮项滚出列表时，列表会自动把它带回可见范围。
 - **简洁预览**：
@@ -20,11 +20,11 @@
   - 完整原文（包括引文和文件路径）保留在条目的悬停提示中。
 - **到底部**：面板底部有一个「到底部」按钮，一键滚到会话最下方；已经在底部时按钮禁用。
 - **自动展开**：切换到某个会话时，如果没有「我的提问」标签页，会自动打开它。
-- **安全、安静**：纯客户端运行，不发起网络请求，不调用模型，不另存一份提问数据。
+- **安全、安静**：不访问外部网络，不调用模型，不另存一份提问数据；历史读取只经过本机 DSH 的会话接口。
 
 ## 安装
 
-要求：DSH 0.3.x（本版本在 `0.3.0-rc.3` 上验证）。
+要求：DSH 0.3.x（本版本在 `0.3.0-rc.4` 上验证）。
 
 ### 从 GitHub 安装
 
@@ -65,7 +65,7 @@ dsh plugin --profile desktop add dsh-my-questions
 
 - 列表数据来自当前会话持久化的 `user/message` 事件，只读取 `source.kind === "user"` 的消息中的文本块。
 - 不另建索引或副本；提问文本仍保存在原来的会话记录里。
-- 为了展示全部提问，插件会主动请求会话加载更早的历史页。这些页面进入会话原有的历史窗口，因此对话里的「加载更早」按钮可能会消失。
+- 为了展示全部提问，插件会通过本机会话接口分页读取完整历史。这是只读读取，不会修改会话，也不会把旧历史加载进聊天窗口，因此不会改变聊天界面的滚动位置和「加载更早」状态。
 - 点击跳转使用 Chat 视图已渲染的消息节点；如果当前显示的是 Trajectory 等其他视图，请先切回 Chat。
 - 预览会隐藏引文和 `@引用`，但不会修改会话内容；完整原文仍可通过悬停查看，点击跳转也不受影响。
 - 高亮位置不持久化，刷新后会根据当前滚动位置重新计算。
@@ -117,7 +117,7 @@ A DeepSeek Harness (DSH) sidebar plugin that keeps a **My questions** tab beside
 
 ### Install
 
-Requires DSH 0.3.x (verified on `0.3.0-rc.3`).
+Requires DSH 0.3.x (verified on `0.3.0-rc.4`).
 
 ```sh
 dsh plugin --profile desktop add github:CiviiShit/dsh-my-questions
@@ -128,5 +128,5 @@ Use `--profile web` instead of `--profile desktop` for the CLI Web profile. Rest
 ### Notes
 
 - The plugin reads the current session's durable `user/message` records and creates no separate copy of the questions.
-- To cover the whole conversation, it asks the session to load older history pages; the chat's own "load earlier" button may disappear as a result.
+- To cover the whole conversation, it reads the complete history through the local session read API. This does not modify the session, expand the Chat window, or change your scroll position.
 - Jumping to a question requires the Chat view. Selecting a question scrolls that message to the top of the chat. The list preview is clamped to three lines; hover a row for the full original text.

@@ -547,6 +547,107 @@ window.__ModuleLoader__.load({
       return state;
     }
 
+    function sessionAddress(sessions, sessionId) {
+      const child = typeof sessions.subagentAddress === 'function'
+        ? sessions.subagentAddress(sessionId)
+        : undefined;
+      return child === undefined ? { kind: 'session', sessionId } : { kind: 'subagent', ...child };
+    }
+
+    /**
+     * Read the complete question list through the session events remote.
+     * Unlike loadThrough(), this does not expand the Chat window, so it does
+     * not disturb the reader's saved scroll position.
+     */
+    async function fetchQuestionHistory(remote, sessions, sessionId, signal, onProgress) {
+      const address = sessionAddress(sessions, sessionId);
+      const collected = new Map();
+      let beforeSeq;
+      for (;;) {
+        if (signal.aborted) throw new Error('aborted');
+        const request = { address, maxMessages: 500 };
+        if (beforeSeq !== undefined) request.beforeSeq = beforeSeq;
+        const result = await remote.session.events(request, signal);
+        if (result === null || result === undefined || result.ok !== true) {
+          throw new Error('session events request failed');
+        }
+        const page = result.value;
+        if (page === null || page === undefined) throw new Error('session page missing');
+        const records = Array.isArray(page.records) ? page.records : [];
+        let firstSeq = null;
+        for (const record of records) {
+          const event = record === null || record === undefined ? undefined : record.event;
+          if (event === null || event === undefined || typeof event.seq !== 'number') continue;
+          if (firstSeq === null) firstSeq = event.seq;
+          const question = questionFromEvent(event);
+          if (question !== null) collected.set(question.seq, question);
+        }
+        if (collected.size > 0) {
+          onProgress([...collected.values()].sort((left, right) => left.seq - right.seq));
+        }
+        if (page.hasMore !== true) break;
+        if (firstSeq === null) break;
+        if (beforeSeq !== undefined && firstSeq >= beforeSeq) break;
+        beforeSeq = firstSeq;
+      }
+      return [...collected.values()].sort((left, right) => left.seq - right.seq);
+    }
+
+    /**
+     * Whole-session question history without touching Chat's loaded window.
+     * Live questions still come from useQuestionState, so new prompts appear
+     * while older pages are being read.
+     */
+    function useRemoteQuestions(remote, sessions, sessionId, openState) {
+      const [state, setState] = React.useState({
+        sessionId: null,
+        status: 'loading',
+        questions: EMPTY_QUESTIONS,
+      });
+      const [retryToken, setRetryToken] = React.useState(0);
+
+      React.useEffect(() => {
+        if (openState !== 'open') return undefined;
+        if (remote === null || remote === undefined || typeof remote.session?.events !== 'function') {
+          setState((previous) => ({
+            sessionId,
+            status: 'error',
+            questions: previous.sessionId === sessionId ? previous.questions : EMPTY_QUESTIONS,
+          }));
+          return undefined;
+        }
+        const controller = new AbortController();
+        let active = true;
+        setState({ sessionId, status: 'loading', questions: EMPTY_QUESTIONS });
+        void (async () => {
+          try {
+            const loaded = await fetchQuestionHistory(remote, sessions, sessionId, controller.signal, (partial) => {
+              if (!active) return;
+              setState({ sessionId, status: 'loading', questions: partial });
+            });
+            if (!active) return;
+            setState({ sessionId, status: 'ready', questions: loaded });
+          } catch (_error) {
+            if (!active || controller.signal.aborted) return;
+            setState((previous) => ({
+              sessionId,
+              status: 'error',
+              questions: previous.sessionId === sessionId ? previous.questions : EMPTY_QUESTIONS,
+            }));
+          }
+        })();
+        return () => {
+          active = false;
+          controller.abort();
+        };
+      }, [remote, sessions, sessionId, openState, retryToken]);
+
+      return {
+        state,
+        retry: () => { setRetryToken((value) => value + 1); },
+      };
+    }
+
     function escapeAttributeValue(value) {
       return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     }
@@ -647,13 +748,22 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function QuestionsBody({ sessionId, t, sessions, sidebar, useSession }) {
+    function QuestionsBody({ sessionId, t, sessions, sidebar, useSession, remote }) {
       const questionState = useQuestionState(sessions, sessionId);
-      const questions = questionState.questions;
-      const hasMore = questionState.hasMore;
+      const liveQuestions = questionState.questions;
       const openState = useSession((state) => state.openState);
-      const loadingOlder = useSession((state) => state.loadingOlder);
-      const historyLoadStatus = useSession((state) => state.historyLoadStatus);
+      const remoteQuery = useRemoteQuestions(remote, sessions, sessionId, openState);
+      const remoteQuestions = remoteQuery.state.sessionId === sessionId
+        ? remoteQuery.state.questions
+        : EMPTY_QUESTIONS;
+      const questions = React.useMemo(() => {
+        if (liveQuestions.length === 0) return remoteQuestions;
+        if (remoteQuestions.length === 0) return liveQuestions;
+        const bySeq = new Map();
+        for (const question of remoteQuestions) bySeq.set(question.seq, question);
+        for (const question of liveQuestions) bySeq.set(question.seq, question);
+        return [...bySeq.values()].sort((left, right) => left.seq - right.seq);
+      }, [liveQuestions, remoteQuestions]);
       const headingId = React.useId();
       const mountedRef = React.useRef(true);
       const jumpTokenRef = React.useRef(0);
@@ -666,16 +776,6 @@ window.__ModuleLoader__.load({
         mountedRef.current = true;
         return () => { mountedRef.current = false; };
       }, []);
-
-      // The complete question list spans the whole Session log. Let the
-      // Session page in its older history; failed pages stay retryable below.
-      React.useEffect(() => {
-        const binding = sessions.binding(sessionId);
-        if (binding === undefined) return;
-        if (openState !== 'open' || hasMore !== true) return;
-        if (loadingOlder || historyLoadStatus === 'loading' || historyLoadStatus === 'error') return;
-        void binding.session.loadThrough(0).catch(() => {});
-      }, [sessions, sessionId, openState, hasMore, loadingOlder, historyLoadStatus]);
 
       // Follow the reader's place in Chat: the latest question whose turn
       // starts near the top of the scrollport, or the latest question while
@@ -771,12 +871,13 @@ window.__ModuleLoader__.load({
         }
       }, [activeSeq, questions]);
 
+      const remoteReady = remoteQuery.state.sessionId === sessionId;
       const unavailable = openState === 'error';
-      const failed = unavailable !== true && hasMore && historyLoadStatus === 'error';
+      const failed = unavailable !== true && remoteReady && remoteQuery.state.status === 'error';
       const loading = unavailable !== true && failed !== true && (
         openState !== 'open'
-        || loadingOlder
-        || (hasMore && historyLoadStatus !== 'error')
+        || !remoteReady
+        || remoteQuery.state.status === 'loading'
       );
       const status = loading ? 'loading' : failed ? 'failed' : unavailable ? 'unavailable' : null;
       const statusText = status === 'loading'
@@ -791,11 +892,7 @@ window.__ModuleLoader__.load({
         ? 'dsh-my-questions-status dsh-my-questions-status--error'
         : 'dsh-my-questions-status';
 
-      const retry = () => {
-        const binding = sessions.binding(sessionId);
-        if (binding === undefined) return;
-        void binding.session.loadThrough(0).catch(() => {});
-      };
+      const retry = remoteQuery.retry;
 
       const jumpTo = (question) => {
         const token = jumpTokenRef.current + 1;
@@ -965,7 +1062,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'sessions', 'sidebarRightTabs', 'sidebarRight'],
+      inject: ['slots', 'locale', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'remote', 'remote.session'],
 
       apply(ctx) {
         ctx.effect(
@@ -1000,7 +1097,7 @@ window.__ModuleLoader__.load({
                 name: 'sidebar.right.pane.tab',
                 key: TAB_TYPE_ID,
                 locale: LOCALE_NAMESPACE,
-                inject: () => ({ sessions: ctx.sessions, sidebar: ctx.sidebarRight }),
+                inject: () => ({ sessions: ctx.sessions, sidebar: ctx.sidebarRight, remote: ctx.remote }),
               },
               QuestionsBody,
             )

@@ -1,6 +1,6 @@
 {
   "name": "dsh-my-questions",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A DeepSeek Harness sidebar tab that lists every question you asked in the current conversation, with click-to-jump, reading-position highlight, compact quote/file badges, and a jump-to-bottom button.",
   "private": false,
   "type": "module",
@@ -25,7 +25,7 @@
     "url": "git+https://github.com/CiviiShit/dsh-my-questions.git"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.3"
+    "dsh": "^0.3.0-rc.4"
   },
   "exports": {
     ".": "./index.js",
@@ -55,6 +55,7 @@
       "platform": "web",
       "immediately": true,
       "inject": [
+        "@deepseek-ai/dsh-api-gateway",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-renderer",
