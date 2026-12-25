@@ -1,7 +1,7 @@
 {
   "name": "dsh-my-questions",
-  "version": "0.1.2",
-  "description": "A DeepSeek Harness sidebar tab that lists every question you asked in the current conversation, with click-to-jump, reading-position highlight, compact quote/file badges, and a jump-to-bottom button.",
+  "version": "0.2.2",
+  "description": "A DeepSeek Harness sidebar tab that lists every question you asked, lets you bookmark original problems, groups their follow-ups, and jumps between an original question and the follow-up you were reading.",
   "private": false,
   "type": "module",
   "license": "MIT",
@@ -13,7 +13,9 @@
     "sidebar",
     "questions",
     "outline",
-    "navigation"
+    "navigation",
+    "bookmarks",
+    "problem-tracking"
   ],
   "author": "wanhu",
   "homepage": "https://github.com/CiviiShit/dsh-my-questions#readme",
@@ -45,7 +47,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check client.js"
+    "check": "node --check index.js && node --check client.js && node --test test/logic.test.mjs",
+    "test": "node --test test/logic.test.mjs"
   },
   "dsh": {
     "bundle": {
